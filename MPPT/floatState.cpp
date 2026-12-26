@@ -22,21 +22,20 @@ IState* floatState::Handle(Charger& charger, SensorsData& sensor, unsigned long 
     prevV = v;
     prevDv = dv;
 
-    if (waitingForFloatVoltage) {
-        if (v >= floatVoltageUpperLimit) {
-            charger.pwmController.shutdown();
-            return this;
-        }
+    StateFlow<IState*> flow(this);
 
-        charger.pwmController.resume();
-        waitingForFloatVoltage = false;
-        return this;
-    }
-
-  StateFlow<IState*> flow(this);
-
-  flow
-    .doIf([&] { return isTestingDuty; },
+    flow
+      .doIf([&] { return waitingForFloatVoltage; },
+        [&] {
+          if (v >= floatVoltageUpperLimit) {
+              charger.pwmController.shutdown();
+          }
+          else {
+              charger.pwmController.resume();
+              waitingForFloatVoltage = false;
+          }
+      })
+      .doIf([&] { return isTestingDuty; },
       [&] {
         if(sensor.getRawPower() > rawPowerPrev){
           charger.pwmController.storeMpptDuty(); 

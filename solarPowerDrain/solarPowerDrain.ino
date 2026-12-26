@@ -8,8 +8,8 @@
 #define INVERTOR_ON_THR 970  // 13.55V 27.1V to test
 #define INVERTOR_OFF_THR 958 // 12.5V 26.4V 
 #define INVERTOR_OFF_DELTA 8 // 0.1V  0.2V 
-#define CHARGER_ON_THR 858   // 12.0V  24.0V to test
-#define CHARGER_OFF_THR 1002  // 14.0V  28.0V to test
+#define CHARGER_ON_THR 858   // 11.9V  23.8V confirmed
+#define CHARGER_OFF_THR 1002  // 14.0V  28.0V confirmed
 
 // Timing constants
 #define BUFFER_MIN_TIME 14100          // 60 minutes
@@ -100,25 +100,32 @@ void loop() {
               switchingOffDelay = invertorStarted;
             }                 
         }
-      }else{        
-        if(switchingDelay || (       
-              (voltage > INVERTOR_ON_THR) && 
+      }else{
+        bool chargerOn = (PORTB & _BV(CHARGER_RELAY)) != 0;
+
+        if(chargerOn && switchingDelay){
+          PORTB &= ~_BV(INVERTOR_RELAY);
+          switchingDelay = false;
+        }
+
+        if(!chargerOn && (switchingDelay || (
+              (voltage > INVERTOR_ON_THR) &&
               ((curTime - offInvertorStart >= OFF_INVERTOR_MIN_TIME) || (offInvertorStart == 0)) // after the min shutdown time or on power on event
-            ) 
-          ){
+            )
+          )){
             switchingOffDelay = false;
-            PORTB |= _BV(INVERTOR_RELAY);   // digitalWrite(INVERTOR_RELAY, HIGH);   
+            PORTB |= _BV(INVERTOR_RELAY);   // digitalWrite(INVERTOR_RELAY, HIGH);
             if(!switchingDelay) {
               delayingStart = curTime;
               switchingDelay = true;
-            }else 
+            }else
               if(curTime - delayingStart > SWITCHING_DELAY){
                 // 2 mins delay before power on to prevent traveling arc between relay contacts
                 PORTB |= _BV(INVERTOR_ON);  // digitalWrite(INVERTOR_ON, HIGH);
                 onInvertorStart = curTime;
                 invertorStarted = true;
                 switchingDelay = false;
-              }                     
+              }
         }
     }
   }
